@@ -1,0 +1,1480 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PhysLab 3D</title>
+<style>
+  :root{
+    --bg:#0a0e18; --panel:#0f1524; --panel2:#151c2f; --line:#232c42;
+    --text:#e6ebf5; --muted:#8b95ab; --accent:#4cc9f0; --accent2:#f8961e;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
+    font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  #app{display:grid;grid-template-columns:232px 1fr 340px;height:100vh}
+
+  /* left nav */
+  #nav{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;overflow:auto}
+  .brand{display:flex;gap:10px;align-items:center;padding:18px 16px;border-bottom:1px solid var(--line)}
+  .logo{width:30px;height:30px;border-radius:9px;flex:none;
+    background:conic-gradient(from 200deg,#4cc9f0,#c77dff,#f8961e,#80ed99,#4cc9f0);box-shadow:0 0 18px #4cc9f055}
+  .brand b{display:block;font-size:15px;letter-spacing:.2px}
+  .brand small{color:var(--muted);font-size:11.5px}
+  #simList{padding:4px 8px 10px;display:flex;flex-direction:column;gap:2px}
+  .search{margin:12px 12px 4px;position:relative}
+  .search input{width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--text);
+    padding:7px 10px;font:inherit;font-size:13px;outline:none}
+  .search input:focus{border-color:var(--accent)}
+  .cat{display:flex;justify-content:space-between;align-items:center;margin:12px 10px 4px;font-size:11px;letter-spacing:.7px;
+    text-transform:uppercase;color:var(--muted);font-weight:600}
+  .cat span{background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:0 7px;font-size:10.5px;letter-spacing:0}
+  .empty{color:var(--muted);font-size:12.5px;padding:10px}
+  .sim-btn{display:flex;gap:10px;align-items:center;text-align:left;background:none;border:1px solid transparent;
+    color:var(--text);padding:9px 10px;border-radius:9px;cursor:pointer;font:inherit}
+  .sim-btn:hover{background:var(--panel2)}
+  .sim-btn.active{background:var(--panel2);border-color:var(--line)}
+  .sim-btn .dot{width:9px;height:9px;border-radius:50%;flex:none}
+  .sim-btn .t{display:block;font-weight:600;font-size:13.5px}
+  .sim-btn small{color:var(--muted);font-size:11px}
+  .hints{margin-top:auto;padding:14px 16px;color:var(--muted);font-size:11.5px;border-top:1px solid var(--line);line-height:1.9}
+  kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:0 5px;font-size:11px;color:var(--text)}
+
+  /* stage */
+  #stage{position:relative;overflow:hidden;min-height:0}
+  #view{position:absolute;inset:0}
+  #view canvas{display:block;width:100%;height:100%;outline:none}
+  .hud{position:absolute;top:14px;left:16px;display:flex;gap:8px;align-items:center;pointer-events:none}
+  .chip{background:#0f1524d9;border:1px solid var(--line);border-radius:999px;padding:4px 11px;font-size:12px;color:var(--muted);backdrop-filter:blur(6px)}
+  .chip b{color:var(--text)}
+  .transport{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:6px;align-items:center;
+    background:#0f1524e6;border:1px solid var(--line);border-radius:12px;padding:7px 9px;backdrop-filter:blur(8px);white-space:nowrap}
+  .transport button{display:inline-flex;align-items:center;gap:6px;background:var(--panel2);color:var(--text);border:1px solid var(--line);
+    border-radius:8px;padding:6px 11px;font:inherit;font-size:13px;cursor:pointer}
+  .transport button:hover{border-color:#3a4766}
+  .transport button.primary{background:var(--accent);color:#06121a;border-color:var(--accent);font-weight:600;min-width:86px;justify-content:center}
+  .transport svg{width:14px;height:14px;fill:currentColor}
+  .speed{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:12px;margin-left:4px}
+  .speed input{width:90px}
+  .speed output{color:var(--text);min-width:34px;font-variant-numeric:tabular-nums}
+  #clock{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums;min-width:86px;text-align:right;padding-right:4px}
+  #loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:14px;background:var(--bg)}
+
+  /* right panel */
+  #panel{background:var(--panel);border-left:1px solid var(--line);overflow:auto;padding:18px 18px 28px}
+  .tag{display:inline-block;font-size:11px;letter-spacing:.6px;text-transform:uppercase;color:var(--accent);font-weight:600}
+  #pTitle{margin:4px 0 6px;font-size:20px;line-height:1.2}
+  #pBlurb{margin:0;color:var(--muted);font-size:13px}
+  #panel h2{font-size:11.5px;letter-spacing:.7px;text-transform:uppercase;color:var(--muted);margin:22px 0 10px;font-weight:600}
+  .param{margin-bottom:12px}
+  .param .row{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;margin-bottom:4px}
+  .param .val{font-variant-numeric:tabular-nums;color:var(--accent);font-weight:600}
+  input[type=range]{width:100%;accent-color:var(--accent);margin:0}
+  .seg{display:flex;flex-wrap:wrap;gap:4px;background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:3px}
+  .seg button{flex:1 1 auto;background:none;border:0;color:var(--muted);padding:6px 8px;border-radius:6px;font:inherit;font-size:12.5px;cursor:pointer}
+  .seg button.on{background:var(--accent);color:#06121a;font-weight:600}
+  .check{display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer}
+  .check input{accent-color:var(--accent);width:16px;height:16px}
+  #readouts{display:grid;grid-template-columns:1fr auto;gap:5px 12px;margin:0;font-size:13px}
+  #readouts dt{color:var(--muted)}
+  #readouts dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+  #chart{width:100%;height:170px;display:block;background:var(--panel2);border:1px solid var(--line);border-radius:10px}
+  details{margin-top:20px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+  summary{cursor:pointer;font-weight:600;font-size:13px}
+  #theory{color:#c4cbdb;font-size:13px}
+  #theory p{margin:8px 0}
+  .eq{display:block;margin:8px 0;padding:7px 10px;background:#0b1020;border-radius:7px;font-family:ui-monospace,Consolas,monospace;font-size:12.5px;color:#e9d8a6}
+
+  @media (max-width:900px){
+    html,body{height:auto}
+    #app{grid-template-columns:1fr;grid-template-rows:auto 60vh auto;height:auto}
+    #nav{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line)}
+    .brand{border-bottom:0;padding:10px 12px}
+    .brand small,.sim-btn small,.hints{display:none}
+    #simList{flex-direction:row;padding:8px}
+    .cat{display:none}
+    .search{margin:10px 6px;min-width:140px}
+    .sim-btn{white-space:nowrap}
+    #panel{border-left:0;border-top:1px solid var(--line);padding:16px}
+    .transport{bottom:10px;padding:6px;gap:4px}
+    .transport button{padding:6px 8px}
+    #btnView,#clock,.speed span{display:none}
+    .speed input{width:70px}
+  }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="app">
+  <aside id="nav">
+    <div class="brand"><span class="logo"></span><div><b>PhysLab 3D</b><small>Interactive physics simulations</small></div></div>
+    <div class="search"><input id="search" type="search" placeholder="Search topics…" aria-label="Search topics"></div>
+    <nav id="simList"></nav>
+    <div class="hints">
+      <kbd>Space</kbd> play / pause<br><kbd>R</kbd> reset simulation<br>
+      Drag to orbit · right-drag to pan · scroll to zoom
+    </div>
+  </aside>
+
+  <main id="stage">
+    <div id="view"></div>
+    <div class="hud"><span class="chip" id="hudTag"></span><span class="chip"><b id="hudName"></b></span></div>
+    <div class="transport">
+      <button id="btnPlay" class="primary"></button>
+      <button id="btnStep" title="Advance one frame">Step</button>
+      <button id="btnReset" title="Reset (R)">Reset</button>
+      <button id="btnView" title="Reset camera">View</button>
+      <label class="speed"><span>Speed</span><input id="speed" type="range" min="0.1" max="4" step="0.1" value="1"><output id="speedOut">1.0×</output></label>
+      <span id="clock">t = 0.00 s</span>
+    </div>
+    <div id="loading">Loading 3D engine…</div>
+  </main>
+
+  <section id="panel">
+    <span class="tag" id="pTag"></span>
+    <h1 id="pTitle"></h1>
+    <p id="pBlurb"></p>
+    <h2>Parameters</h2>
+    <div id="params"></div>
+    <h2>Measurements</h2>
+    <dl id="readouts"></dl>
+    <h2 id="chartTitle">Graph</h2>
+    <canvas id="chart"></canvas>
+    <details open><summary>The physics</summary><div id="theory"></div></details>
+  </section>
+</div>
+
+<script>
+  setTimeout(() => {
+    const l = document.getElementById('loading');
+    if (l && l.style.display !== 'none') l.textContent = "Couldn't load the 3D engine. Check your internet connection and reload.";
+  }, 10000);
+</script>
+
+<!-- Simulation packs: each file adds its simulations to window.PHYSLAB_SIMS -->
+<script src="sims/mechanics.js"></script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+/* ================================================================
+   Helpers
+   ================================================================ */
+const $ = id => document.getElementById(id);
+const UP = new THREE.Vector3(0, 1, 0);
+const DEG = Math.PI / 180;
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const f = (v, d = 2) => (isFinite(v) ? v.toFixed(d) : '∞');
+const C = { ke: '#4cc9f0', pe: '#f8961e', tot: '#e9ecef', a: '#80ed99', b: '#c77dff' };
+const ENERGY_SERIES = [{ name: 'Kinetic', color: C.ke }, { name: 'Potential', color: C.pe }, { name: 'Total', color: C.tot }];
+
+const std = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.45, metalness: 0.1, ...extra });
+const metal = () => new THREE.MeshStandardMaterial({ color: 0x9aa5b8, roughness: 0.3, metalness: 0.8 });
+
+function disposeObj(obj) {
+  obj.traverse(o => {
+    if (o.geometry) o.geometry.dispose();
+    if (o.material) {
+      (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { if (m.map) m.map.dispose(); m.dispose(); });
+    }
+  });
+}
+function clearGroup(g) {
+  while (g.children.length) { const c = g.children[0]; g.remove(c); disposeObj(c); }
+}
+// Position a unit-height cylinder so it spans from a to b
+function cylBetween(mesh, a, b) {
+  const d = new THREE.Vector3().subVectors(b, a);
+  const len = d.length();
+  mesh.position.copy(a).addScaledVector(d, 0.5);
+  mesh.scale.set(1, Math.max(len, 1e-4), 1);
+  if (len > 1e-9) mesh.quaternion.setFromUnitVectors(UP, d.multiplyScalar(1 / len));
+}
+function rod(radius = 0.03) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, 1, 12), metal());
+  m.castShadow = true; return m;
+}
+function makeLabel(text, size = 0.5, color = '#cfe3ff') {
+  const c = document.createElement('canvas'), ctx = c.getContext('2d'), fs = 48;
+  const font = `600 ${fs}px system-ui, Segoe UI, sans-serif`;
+  ctx.font = font;
+  c.width = Math.ceil(ctx.measureText(text).width) + 20; c.height = fs + 16;
+  ctx.font = font; ctx.fillStyle = color; ctx.textBaseline = 'middle'; ctx.fillText(text, 10, c.height / 2);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+  s.scale.set(size * c.width / c.height, size, 1);
+  return s;
+}
+let glowTex = null;
+function glowSprite(color, scale) {
+  if (!glowTex) {
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const ctx = c.getContext('2d'), g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+    g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.25, 'rgba(255,255,255,.45)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 128);
+    glowTex = new THREE.CanvasTexture(c);
+  }
+  // clone so disposal of one sprite doesn't kill the shared texture for others
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex.clone(), color, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+  s.material.map.needsUpdate = true;
+  s.scale.setScalar(scale);
+  return s;
+}
+
+// Fixed-length line trail (oldest points drop off)
+class Trail {
+  constructor(max, color, opacity = 0.9) {
+    this.max = max; this.count = 0; this.arr = new Float32Array(max * 3);
+    this.geo = new THREE.BufferGeometry();
+    this.attr = new THREE.BufferAttribute(this.arr, 3); this.attr.setUsage(THREE.DynamicDrawUsage);
+    this.geo.setAttribute('position', this.attr); this.geo.setDrawRange(0, 0);
+    this.line = new THREE.Line(this.geo, new THREE.LineBasicMaterial({ color, transparent: true, opacity }));
+    this.line.frustumCulled = false;
+  }
+  push(x, y, z) {
+    let i;
+    if (this.count < this.max) { i = this.count * 3; this.count++; }
+    else { this.arr.copyWithin(0, 3); i = (this.max - 1) * 3; }
+    this.arr[i] = x; this.arr[i + 1] = y; this.arr[i + 2] = z;
+    this.attr.needsUpdate = true; this.geo.setDrawRange(0, this.count);
+  }
+  clear() { this.count = 0; this.geo.setDrawRange(0, 0); }
+  snapshot(color, opacity) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(this.arr.slice(0, this.count * 3), 3));
+    const l = new THREE.Line(g, new THREE.LineBasicMaterial({ color, transparent: true, opacity }));
+    l.frustumCulled = false; return l;
+  }
+}
+
+// Solid 3D arrow (shaft + cone) for forces and velocities, with an optional text label at the tip
+const _ad = new THREE.Vector3(), _ab = new THREE.Vector3();
+class Arrow {
+  constructor(color, parent, { radius = 0.045, label = null, opacity = 1 } = {}) {
+    const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.4, emissive: color, emissiveIntensity: 0.25, transparent: opacity < 1, opacity });
+    this.g = new THREE.Group();
+    this.shaft = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, 1, 10), mat);
+    this.head = new THREE.Mesh(new THREE.ConeGeometry(radius * 2.8, 1, 14), mat);
+    this.g.add(this.shaft, this.head);
+    if (label) { this.label = makeLabel(label, 0.4, '#' + new THREE.Color(color).getHexString()); this.g.add(this.label); }
+    this.g.visible = false;
+    parent.add(this.g);
+  }
+  set(origin, vec) {
+    const L = vec.length();
+    if (L < 1e-3) { this.g.visible = false; return this; }
+    this.g.visible = true;
+    _ad.copy(vec).divideScalar(L);
+    const hl = Math.min(0.3, L * 0.4);
+    _ab.copy(origin).addScaledVector(_ad, L - hl);
+    cylBetween(this.shaft, origin, _ab);
+    this.head.position.copy(_ab).addScaledVector(_ad, hl / 2);
+    this.head.scale.set(1, hl, 1);
+    this.head.quaternion.setFromUnitVectors(UP, _ad);
+    if (this.label) this.label.position.copy(origin).addScaledVector(_ad, L + 0.3);
+    return this;
+  }
+  hide() { this.g.visible = false; return this; }
+}
+
+// Classic 4th-order Runge–Kutta, updates state array in place
+function rk4(s, deriv, dt) {
+  const n = s.length, t = new Array(n);
+  const k1 = deriv(s);
+  for (let i = 0; i < n; i++) t[i] = s[i] + k1[i] * dt / 2;
+  const k2 = deriv(t);
+  for (let i = 0; i < n; i++) t[i] = s[i] + k2[i] * dt / 2;
+  const k3 = deriv(t);
+  for (let i = 0; i < n; i++) t[i] = s[i] + k3[i] * dt;
+  const k4 = deriv(t);
+  for (let i = 0; i < n; i++) s[i] += dt / 6 * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i]);
+}
+
+/* ================================================================
+   Time-series chart
+   ================================================================ */
+class Chart {
+  constructor(canvas) { this.c = canvas; this.ctx = canvas.getContext('2d'); this.max = 360; this.series = []; this.data = []; }
+  config(series = []) { this.series = series; this.clear(); }
+  clear() { this.data = this.series.map(() => []); }
+  push(vals) {
+    vals.forEach((v, i) => { const a = this.data[i]; if (!a) return; a.push(v); if (a.length > this.max) a.shift(); });
+  }
+  size() {
+    const r = this.c.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2);
+    const w = Math.round(r.width * d), h = Math.round(r.height * d);
+    if (this.c.width !== w || this.c.height !== h) { this.c.width = w; this.c.height = h; }
+    this.ctx.setTransform(d, 0, 0, d, 0, 0);
+    return [r.width, r.height];
+  }
+  draw(custom) {
+    const [w, h] = this.size(), ctx = this.ctx;
+    ctx.clearRect(0, 0, w, h);
+    if (custom) { custom(ctx, w, h); return; }
+    if (!this.series.length) { ctx.fillStyle = '#8b95ab'; ctx.font = '12px system-ui'; ctx.fillText('No graph for this simulation', 12, 22); return; }
+    let lo = Infinity, hi = -Infinity;
+    for (const a of this.data) for (const v of a) { if (v < lo) lo = v; if (v > hi) hi = v; }
+    if (!isFinite(lo)) { lo = 0; hi = 1; }
+    if (hi - lo < 1e-9) { hi += 1; lo -= 1; }
+    const pad = (hi - lo) * 0.08; lo -= pad; hi += pad;
+    const L = 46, R = 8, T = 22, B = 10, pw = w - L - R, ph = h - T - B;
+    const Y = v => T + ph * (1 - (v - lo) / (hi - lo));
+    drawGrid(ctx, L, T, pw, ph, lo, hi);
+    this.data.forEach((a, si) => {
+      if (a.length < 2) return;
+      ctx.strokeStyle = this.series[si].color; ctx.lineWidth = 1.6; ctx.beginPath();
+      a.forEach((v, i) => { const x = L + pw * i / (this.max - 1); i ? ctx.lineTo(x, Y(v)) : ctx.moveTo(x, Y(v)); });
+      ctx.stroke();
+    });
+    legend(ctx, this.series, L, 13);
+  }
+}
+function fmtAxis(v) {
+  const a = Math.abs(v);
+  if (a >= 1e4 || (a < 1e-2 && a > 0)) return v.toExponential(0);
+  return v.toFixed(a >= 100 ? 0 : a >= 10 ? 1 : 2);
+}
+function drawGrid(ctx, L, T, pw, ph, lo, hi) {
+  ctx.font = '10px system-ui'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  for (let i = 0; i <= 4; i++) {
+    const y = T + ph * i / 4, v = hi - (hi - lo) * i / 4;
+    ctx.strokeStyle = '#232c42'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(L + pw, y); ctx.stroke();
+    ctx.fillStyle = '#8b95ab'; ctx.fillText(fmtAxis(v), L - 6, y);
+  }
+}
+function legend(ctx, series, x, y) {
+  ctx.font = '11px system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  for (const s of series) {
+    ctx.fillStyle = s.color; ctx.fillRect(x, y - 4, 10, 8);
+    ctx.fillStyle = '#c4cbdb'; ctx.fillText(s.name, x + 14, y);
+    x += 22 + ctx.measureText(s.name).width;
+  }
+}
+
+/* ================================================================
+   Simulation 1 — Projectile motion
+   ================================================================ */
+const projectile = {
+  id: 'projectile', name: 'Projectile Motion', tag: 'Mechanics', color: '#4cc9f0',
+  blurb: 'Launch a ball and see how angle, speed, gravity and air resistance shape its path.',
+  env: 'lab', dt: 1 / 1000,
+  camera: { pos: [9, 7, 22], target: [9, 2.5, 0] },
+  chart: { title: 'Energy (J)', series: ENERGY_SERIES },
+  params: [
+    { key: 'angle', label: 'Launch angle', min: 5, max: 85, step: 1, value: 45, unit: '°' },
+    { key: 'speed', label: 'Launch speed', min: 5, max: 35, step: 0.5, value: 22, unit: 'm/s' },
+    { key: 'g', label: 'Gravity (Earth 9.81, Moon 1.62)', min: 1, max: 25, step: 0.01, value: 9.81, unit: 'm/s²' },
+    { key: 'h0', label: 'Launch height', min: 0, max: 30, step: 0.5, value: 0, unit: 'm' },
+    { key: 'drag', label: 'Air drag coefficient', min: 0, max: 0.05, step: 0.001, value: 0, unit: 'kg/m' },
+    { key: 'mass', label: 'Mass', min: 0.1, max: 10, step: 0.1, value: 1, unit: 'kg' },
+  ],
+  theory: `
+    <p>With no air resistance, sideways and up-down motion are independent:</p>
+    <span class="eq">x = v₀·cosθ·t<br>y = h₀ + v₀·sinθ·t − ½·g·t²</span>
+    <p>On flat ground the range is greatest at 45°:</p>
+    <span class="eq">R = v₀²·sin(2θ) / g</span>
+    <p>Air drag <b>F = −c·|v|·v</b> steals energy, so the path becomes lopsided and the best angle drops below 45°. Watch the total energy line fall in the graph.</p>
+    <p>Each new launch leaves the previous path as a faint ghost so you can compare.</p>`,
+  create(root, P) {
+    const S = 0.25; // metres → scene units
+    const tower = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1, 1.4), std(0x3d4a66)); tower.castShadow = tower.receiveShadow = true;
+    root.add(tower);
+    const pivot = new THREE.Group(); root.add(pivot);
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.6, 0.35, 24), std(0x4a5878)); base.castShadow = true; pivot.add(base);
+    const barrel = new THREE.Group(); pivot.add(barrel);
+    const bgeo = new THREE.CylinderGeometry(0.16, 0.2, 1.5, 20); bgeo.rotateZ(-Math.PI / 2); bgeo.translate(0.75, 0, 0);
+    const bmesh = new THREE.Mesh(bgeo, std(0x8d99ae, { metalness: 0.6, roughness: 0.3 })); bmesh.castShadow = true; barrel.add(bmesh);
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.22, 24, 16), std(0xffd166)); ball.castShadow = true; root.add(ball);
+    const trail = new Trail(3000, 0x4cc9f0); root.add(trail.line);
+    const marker = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.45, 32), new THREE.MeshBasicMaterial({ color: 0xff6b6b, side: THREE.DoubleSide }));
+    marker.rotation.x = -Math.PI / 2; marker.position.y = 0.02; root.add(marker);
+    for (let d = 0; d <= 160; d += 20) {
+      const tick = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.02, 1.6), new THREE.MeshBasicMaterial({ color: 0x55658a }));
+      tick.position.set(d * S, 0.01, 0); root.add(tick);
+      const lab = makeLabel(`${d} m`, 0.42, '#8fa3c8'); lab.position.set(d * S, 0.3, 1.25); root.add(lab);
+    }
+    const ghosts = [];
+    let px, py, vx, vy, landed, maxH, range, t, trailT;
+
+    function acc(vx, vy) {
+      const k = P.drag / P.mass, sp = Math.hypot(vx, vy);
+      return [-k * sp * vx, -P.g - k * sp * vy];
+    }
+    const theory = () => {
+      const a = P.angle * DEG, vs = P.speed * Math.sin(a), vc = P.speed * Math.cos(a);
+      const tf = (vs + Math.sqrt(vs * vs + 2 * P.g * P.h0)) / P.g;
+      return { tf, R: vc * tf, H: P.h0 + vs * vs / (2 * P.g) };
+    };
+    return {
+      reset() {
+        if (trail.count > 2) {
+          const g = trail.snapshot(0x4cc9f0, 0.22); root.add(g); ghosts.push(g);
+          if (ghosts.length > 5) { const o = ghosts.shift(); root.remove(o); disposeObj(o); }
+        }
+        trail.clear();
+        const a = P.angle * DEG;
+        px = 0; py = P.h0; vx = P.speed * Math.cos(a); vy = P.speed * Math.sin(a);
+        landed = false; maxH = P.h0; range = null; t = 0; trailT = 0;
+        tower.visible = P.h0 > 0; tower.scale.y = Math.max(P.h0 * S, 0.01); tower.position.y = P.h0 * S / 2;
+        pivot.position.set(0, P.h0 * S + 0.18, 0); barrel.rotation.z = a;
+        marker.visible = false;
+        trail.push(px * S, py * S + 0.18, 0);
+      },
+      step(dt) {
+        if (landed) return;
+        const a1 = acc(vx, vy);
+        const mx = vx + a1[0] * dt / 2, my = vy + a1[1] * dt / 2;
+        const a2 = acc(mx, my);
+        const nx = px + mx * dt, ny = py + my * dt;
+        vx += a2[0] * dt; vy += a2[1] * dt; t += dt;
+        if (ny < 0) {
+          const fr = py / (py - ny);
+          px += (nx - px) * fr; py = 0; t += dt * (fr - 1);
+          landed = true; range = px;
+          marker.position.x = px * S; marker.visible = true;
+          trail.push(px * S, 0.18, 0);
+        } else { px = nx; py = ny; }
+        maxH = Math.max(maxH, py);
+        if ((trailT += dt) > 1 / 90 && !landed) { trailT = 0; trail.push(px * S, py * S + 0.18, 0); }
+      },
+      render() { ball.position.set(px * S, py * S + 0.18, 0); },
+      chartValues() {
+        const ke = landed ? 0 : 0.5 * P.mass * (vx * vx + vy * vy), pe = P.mass * P.g * py;
+        return [ke, pe, ke + pe];
+      },
+      readouts() {
+        const th = theory();
+        return [
+          ['Flight time', f(t) + ' s'],
+          ['Distance', f(px, 1) + ' m'],
+          ['Height', f(py, 1) + ' m'],
+          ['Speed', f(landed ? 0 : Math.hypot(vx, vy), 1) + ' m/s'],
+          ['Max height', f(maxH, 1) + ' m'],
+          ['Range (measured)', range == null ? '—' : f(range, 1) + ' m'],
+          ['Range (no-drag formula)', f(th.R, 1) + ' m'],
+          ['Flight time (no-drag)', f(th.tf) + ' s'],
+        ];
+      },
+    };
+  },
+};
+
+/* ================================================================
+   Simulation 2 — Pendulums (spherical & double)
+   ================================================================ */
+const pendulum = {
+  id: 'pendulum', name: 'Pendulums', tag: 'Oscillations & Chaos', color: '#c77dff',
+  blurb: 'A simple 3D pendulum and a chaotic double pendulum with a near-identical twin.',
+  env: 'lab', dt: 1 / 1000,
+  camera: { pos: [0, 5, 13], target: [0, 4, 0] },
+  chart: { title: 'Energy (J)', series: ENERGY_SERIES },
+  params: [
+    { key: 'mode', type: 'select', label: 'Type', value: 'single', options: [['single', 'Single (3D)'], ['double', 'Double (chaotic)']] },
+    { key: 'L1', label: 'Length', min: 0.5, max: 3, step: 0.05, value: 2.5, unit: 'm', labelFn: P => P.mode === 'double' ? 'Upper arm length' : 'Length' },
+    { key: 'L2', label: 'Lower arm length', min: 0.5, max: 3, step: 0.05, value: 2, unit: 'm', show: P => P.mode === 'double' },
+    { key: 'm1', label: 'Bob mass', min: 0.2, max: 5, step: 0.1, value: 1, unit: 'kg', labelFn: P => P.mode === 'double' ? 'Upper mass' : 'Bob mass' },
+    { key: 'm2', label: 'Lower mass', min: 0.2, max: 5, step: 0.1, value: 1, unit: 'kg', show: P => P.mode === 'double' },
+    { key: 'th1', label: 'Start angle', min: 5, max: 175, step: 1, value: 50, unit: '°', labelFn: P => P.mode === 'double' ? 'Upper start angle' : 'Start angle' },
+    { key: 'th2', label: 'Lower start angle', min: -180, max: 180, step: 1, value: 120, unit: '°', show: P => P.mode === 'double' },
+    { key: 'push', label: 'Sideways push', min: 0, max: 4, step: 0.05, value: 0, unit: 'm/s', show: P => P.mode === 'single' },
+    { key: 'g', label: 'Gravity', min: 1, max: 25, step: 0.01, value: 9.81, unit: 'm/s²' },
+    { key: 'b', label: 'Damping', min: 0, max: 0.5, step: 0.005, value: 0, unit: '1/s' },
+    { key: 'twin', type: 'check', label: 'Show chaos twin (starts 0.001 rad apart)', value: true, show: P => P.mode === 'double' },
+  ],
+  theory: `
+    <p>For small swings a pendulum's period does not depend on mass or amplitude:</p>
+    <span class="eq">T ≈ 2π·√(L / g)</span>
+    <p>Big swings take a little longer. Add a <b>sideways push</b> and the bob traces a 3D rosette instead of a flat arc (a spherical pendulum).</p>
+    <p>The <b>double pendulum</b> is chaotic. Its twin starts only 0.001 rad away, yet after a few seconds they move completely differently. Energy is still conserved (with zero damping), which you can check on the graph.</p>`,
+  create(root, P) {
+    const PIV = new THREE.Vector3(0, 6.6, 0);
+    // L-shaped stand: one post at the back so nothing blocks the view
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 3.8), std(0x3d4a66)); beam.position.set(0, 6.75, -1.7); beam.castShadow = true; root.add(beam);
+    for (const z of [-3.6]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.22, 6.85, 0.22), std(0x3d4a66)); post.position.set(0, 6.85 / 2, z); post.castShadow = true; root.add(post);
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.1, 0.6), std(0x2c3650)); foot.position.set(0, 0.05, z); root.add(foot);
+    }
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.08, 16, 12), metal()); knob.position.copy(PIV); root.add(knob);
+    const dyn = new THREE.Group(); root.add(dyn);
+
+    let st, twin, t, trailT, lastX, lastCross, period, meshes;
+    const bob = (m, color, op = 1) => {
+      const r = 0.14 + 0.1 * Math.cbrt(m);
+      const s = new THREE.Mesh(new THREE.SphereGeometry(r, 28, 18), std(color, op < 1 ? { transparent: true, opacity: op } : {}));
+      s.castShadow = true; dyn.add(s); return s;
+    };
+    const mkRod = () => { const r = rod(0.025); dyn.add(r); return r; };
+
+    // spherical pendulum state: [rx,ry,rz,vx,vy,vz] relative to pivot
+    const sphDeriv = s => {
+      const [rx, ry, rz, vx, vy, vz] = s, L = P.L1, g = P.g, b = P.b;
+      const lam = (vx * vx + vy * vy + vz * vz - g * ry) / (L * L);
+      return [vx, vy, vz, -rx * lam - b * vx, -g - ry * lam - b * vy, -rz * lam - b * vz];
+    };
+    // double pendulum state: [θ1, ω1, θ2, ω2]
+    const dblDeriv = s => {
+      const [a1, w1, a2, w2] = s, { m1, m2, L1, L2, g, b } = P, d = a1 - a2;
+      const den = 2 * m1 + m2 - m2 * Math.cos(2 * d);
+      const al1 = (-g * (2 * m1 + m2) * Math.sin(a1) - m2 * g * Math.sin(a1 - 2 * a2)
+        - 2 * Math.sin(d) * m2 * (w2 * w2 * L2 + w1 * w1 * L1 * Math.cos(d))) / (L1 * den);
+      const al2 = (2 * Math.sin(d) * (w1 * w1 * L1 * (m1 + m2) + g * (m1 + m2) * Math.cos(a1) + w2 * w2 * L2 * m2 * Math.cos(d))) / (L2 * den);
+      return [w1, al1 - b * w1, w2, al2 - b * w2];
+    };
+    const dblPos = s => {
+      const p1 = new THREE.Vector3(PIV.x + P.L1 * Math.sin(s[0]), PIV.y - P.L1 * Math.cos(s[0]), 0);
+      const p2 = new THREE.Vector3(p1.x + P.L2 * Math.sin(s[2]), p1.y - P.L2 * Math.cos(s[2]), 0);
+      return [p1, p2];
+    };
+    const energy = () => {
+      if (P.mode === 'single') {
+        const [, ry, , vx, vy, vz] = st;
+        const ke = 0.5 * P.m1 * (vx * vx + vy * vy + vz * vz), pe = P.m1 * P.g * (ry + P.L1);
+        return [ke, pe];
+      }
+      const [a1, w1, a2, w2] = st, { m1, m2, L1, L2, g } = P;
+      const ke = 0.5 * m1 * L1 * L1 * w1 * w1 + 0.5 * m2 * (L1 * L1 * w1 * w1 + L2 * L2 * w2 * w2 + 2 * L1 * L2 * w1 * w2 * Math.cos(a1 - a2));
+      const pe = -(m1 + m2) * g * L1 * Math.cos(a1) - m2 * g * L2 * Math.cos(a2) + (m1 + m2) * g * L1 + m2 * g * L2;
+      return [ke, pe];
+    };
+
+    return {
+      reset() {
+        clearGroup(dyn); t = 0; trailT = 0; period = null; lastCross = null;
+        meshes = { trail: new Trail(1800, 0xc77dff, 0.85) }; dyn.add(meshes.trail.line);
+        if (P.mode === 'single') {
+          const a = P.th1 * DEG;
+          st = [P.L1 * Math.sin(a), -P.L1 * Math.cos(a), 0, 0, 0, P.push];
+          meshes.r1 = mkRod(); meshes.b1 = bob(P.m1, 0xc77dff);
+          lastX = st[0]; twin = null;
+        } else {
+          st = [P.th1 * DEG, 0, P.th2 * DEG, 0];
+          meshes.r1 = mkRod(); meshes.b1 = bob(P.m1, 0x9d4edd); meshes.r2 = mkRod(); meshes.b2 = bob(P.m2, 0xc77dff);
+          if (P.twin) {
+            twin = [P.th1 * DEG, 0, P.th2 * DEG + 0.001, 0];
+            meshes.tr1 = mkRod(); meshes.tb1 = bob(P.m1, 0x80ed99, 0.55); meshes.tr2 = mkRod(); meshes.tb2 = bob(P.m2, 0x80ed99, 0.55);
+            meshes.ttrail = new Trail(1800, 0x80ed99, 0.6); dyn.add(meshes.ttrail.line);
+          } else twin = null;
+        }
+        this.render();
+      },
+      step(dt) {
+        t += dt;
+        if (P.mode === 'single') {
+          rk4(st, sphDeriv, dt);
+          // keep the bob exactly on the sphere
+          const r = Math.hypot(st[0], st[1], st[2]), k = P.L1 / r;
+          st[0] *= k; st[1] *= k; st[2] *= k;
+          const vr = (st[0] * st[3] + st[1] * st[4] + st[2] * st[5]) / (P.L1 * P.L1);
+          st[3] -= vr * st[0]; st[4] -= vr * st[1]; st[5] -= vr * st[2];
+          if (lastX < 0 && st[0] >= 0) { if (lastCross != null) period = t - lastCross; lastCross = t; }
+          lastX = st[0];
+        } else {
+          rk4(st, dblDeriv, dt);
+          if (twin) rk4(twin, dblDeriv, dt);
+        }
+        if ((trailT += dt) > 1 / 60) {
+          trailT = 0;
+          if (P.mode === 'single') meshes.trail.push(PIV.x + st[0], PIV.y + st[1], PIV.z + st[2]);
+          else {
+            const [, p2] = dblPos(st); meshes.trail.push(p2.x, p2.y, p2.z);
+            if (twin) { const [, q2] = dblPos(twin); meshes.ttrail.push(q2.x, q2.y, q2.z); }
+          }
+        }
+      },
+      render() {
+        if (P.mode === 'single') {
+          const p = new THREE.Vector3(PIV.x + st[0], PIV.y + st[1], PIV.z + st[2]);
+          cylBetween(meshes.r1, PIV, p); meshes.b1.position.copy(p);
+        } else {
+          const [p1, p2] = dblPos(st);
+          cylBetween(meshes.r1, PIV, p1); meshes.b1.position.copy(p1);
+          cylBetween(meshes.r2, p1, p2); meshes.b2.position.copy(p2);
+          if (twin) {
+            const [q1, q2] = dblPos(twin);
+            cylBetween(meshes.tr1, PIV, q1); meshes.tb1.position.copy(q1);
+            cylBetween(meshes.tr2, q1, q2); meshes.tb2.position.copy(q2);
+          }
+        }
+      },
+      chartValues() { const [ke, pe] = energy(); return [ke, pe, ke + pe]; },
+      readouts() {
+        const [ke, pe] = energy();
+        if (P.mode === 'single') {
+          const ang = Math.acos(clamp(-st[1] / P.L1, -1, 1)) / DEG;
+          return [
+            ['Angle from vertical', f(ang, 1) + '°'],
+            ['Speed', f(Math.hypot(st[3], st[4], st[5])) + ' m/s'],
+            ['Period (small-angle formula)', f(2 * Math.PI * Math.sqrt(P.L1 / P.g)) + ' s'],
+            ['Period (measured)', period ? f(period) + ' s' : 'measuring…'],
+            ['Total energy', f(ke + pe, 3) + ' J'],
+          ];
+        }
+        const out = [
+          ['Upper angle', f(((st[0] / DEG + 180) % 360 + 360) % 360 - 180, 1) + '°'],
+          ['Lower angle', f(((st[2] / DEG + 180) % 360 + 360) % 360 - 180, 1) + '°'],
+          ['Total energy', f(ke + pe, 3) + ' J'],
+        ];
+        if (twin) {
+          const [, p2] = dblPos(st), [, q2] = dblPos(twin);
+          out.push(['Distance to twin', f(p2.distanceTo(q2), 3) + ' m']);
+        }
+        return out;
+      },
+    };
+  },
+};
+
+/* ================================================================
+   Simulation 3 — Spring, damping & resonance
+   ================================================================ */
+class Helix extends THREE.Curve {
+  constructor(coils, R) { super(); this.coils = coils; this.R = R; }
+  getPoint(t, target = new THREE.Vector3()) {
+    const a = t * Math.PI * 2 * this.coils;
+    return target.set(Math.cos(a) * this.R, -t, Math.sin(a) * this.R);
+  }
+}
+const spring = {
+  id: 'spring', name: 'Springs & Resonance', tag: 'Oscillations', color: '#80ed99',
+  blurb: 'A mass on a spring. Add damping, then shake the top plate to find resonance.',
+  env: 'lab', dt: 1 / 2000,
+  camera: { pos: [5, 7, 11], target: [0, 6.3, 0] },
+  chart: { title: 'Displacement (m)', series: [{ name: 'Mass', color: C.a }, { name: 'Top plate (drive)', color: C.pe }] },
+  params: [
+    { key: 'k', label: 'Spring constant k', min: 10, max: 200, step: 1, value: 40, unit: 'N/m' },
+    { key: 'm', label: 'Mass', min: 0.2, max: 4, step: 0.05, value: 1, unit: 'kg' },
+    { key: 'x0', label: 'Start displacement', min: -1.2, max: 1.2, step: 0.05, value: 0.8, unit: 'm' },
+    { key: 'b', label: 'Damping b', min: 0, max: 5, step: 0.05, value: 0.15, unit: 'kg/s', live: true },
+    { key: 'A', label: 'Drive amplitude', min: 0, max: 0.3, step: 0.005, value: 0, unit: 'm', live: true },
+    { key: 'fd', label: 'Drive frequency', min: 0.1, max: 3, step: 0.01, value: 1, unit: 'Hz', live: true },
+  ],
+  theory: `
+    <p>Hooke's law gives simple harmonic motion:</p>
+    <span class="eq">F = −k·x &nbsp;→&nbsp; f₀ = (1/2π)·√(k/m)</span>
+    <p>Damping <b>b</b> removes energy so the swings shrink. Turn up the <b>drive amplitude</b> to shake the top plate. The mass swings hardest when the drive frequency is close to f₀. This is <b>resonance</b>.</p>
+    <span class="eq">Q = √(m·k) / b</span>
+    <p>A high quality factor Q gives a tall, sharp resonance peak. Try zero start displacement, a small drive, and sweep the frequency through f₀.</p>`,
+  create(root, P) {
+    const TOP = 9.4, L0 = 1.5, G = 9.81;
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.25, 1), std(0x3d4a66)); beam.position.y = TOP + 0.6; beam.castShadow = true; root.add(beam);
+    for (const x of [-1.6, 1.6]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.22, TOP + 0.6, 0.22), std(0x3d4a66)); post.position.set(x, (TOP + 0.6) / 2, 0); post.castShadow = true; root.add(post);
+    }
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.1, 1.1), std(0xf8961e)); plate.castShadow = true; root.add(plate);
+    const shaft = rod(0.04); root.add(shaft);
+    const coil = new THREE.Mesh(new THREE.TubeGeometry(new Helix(13, 0.3), 700, 0.035, 8, false), std(0xcfd8e6, { metalness: 0.7, roughness: 0.3 }));
+    coil.castShadow = true; root.add(coil);
+    const block = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), std(0x80ed99)); block.castShadow = true; root.add(block);
+    const eqLine = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.015, 0.015), new THREE.MeshBasicMaterial({ color: 0x8b95ab })); root.add(eqLine);
+    const eqLab = makeLabel('equilibrium', 0.32, '#8b95ab'); root.add(eqLab);
+
+    let x, v, ph, t, amp, lastV, yEq, half, peakNow;
+    const acc = (x, v, ph) => (P.k * (P.A * Math.sin(ph) - x) - P.b * v) / P.m;
+    return {
+      reset() {
+        x = P.x0; v = 0; ph = 0; t = 0; amp = Math.abs(x); lastV = 0; peakNow = 0;
+        const s = 0.35 + 0.3 * Math.cbrt(P.m); half = s / 2; block.scale.setScalar(s);
+        yEq = TOP - L0 - G * P.m / P.k - half;
+        eqLine.position.set(0, yEq, 0.8); eqLab.position.set(2.0, yEq, 0.8);
+        this.render();
+      },
+      step(dt) {
+        const w = 2 * Math.PI * P.fd;
+        const k1x = v, k1v = acc(x, v, ph);
+        const k2x = v + k1v * dt / 2, k2v = acc(x + k1x * dt / 2, v + k1v * dt / 2, ph + w * dt / 2);
+        const k3x = v + k2v * dt / 2, k3v = acc(x + k2x * dt / 2, v + k2v * dt / 2, ph + w * dt / 2);
+        const k4x = v + k3v * dt, k4v = acc(x + k3x * dt, v + k3v * dt, ph + w * dt);
+        x += dt / 6 * (k1x + 2 * k2x + 2 * k3x + k4x);
+        v += dt / 6 * (k1v + 2 * k2v + 2 * k3v + k4v);
+        ph += w * dt; t += dt;
+        peakNow = Math.max(peakNow, Math.abs(x));
+        if ((v > 0) !== (lastV > 0)) { amp = peakNow; peakNow = 0; }
+        lastV = v;
+      },
+      render() {
+        const a = P.A * Math.sin(ph);
+        plate.position.set(0, TOP + a, 0);
+        cylBetween(shaft, new THREE.Vector3(0, TOP + a, 0), new THREE.Vector3(0, TOP + 0.6, 0));
+        const top = TOP + a - 0.05, bot = yEq + x + half;
+        coil.position.y = top; coil.scale.y = Math.max(top - bot, 0.05);
+        block.position.set(0, yEq + x, 0);
+      },
+      chartValues() { return [x, P.A * Math.sin(ph)]; },
+      readouts() {
+        const w0 = Math.sqrt(P.k / P.m), f0 = w0 / (2 * Math.PI), a = P.A * Math.sin(ph);
+        const E = 0.5 * P.m * v * v + 0.5 * P.k * (x - a) * (x - a);
+        return [
+          ['Natural frequency f₀', f(f0, 3) + ' Hz'],
+          ['Natural period', f(1 / f0) + ' s'],
+          ['Drive / natural ratio', P.A > 0 ? f(P.fd / f0) : 'drive off'],
+          ['Quality factor Q', P.b > 0 ? f(Math.sqrt(P.m * P.k) / P.b, 1) : '∞'],
+          ['Displacement', f(x, 3) + ' m'],
+          ['Swing amplitude', f(amp, 3) + ' m'],
+          ['Oscillation energy', f(E, 3) + ' J'],
+        ];
+      },
+    };
+  },
+};
+
+/* ================================================================
+   Simulation 4 — Gravity & orbits (N-body)
+   ================================================================ */
+const orbits = {
+  id: 'orbits', name: 'Gravity & Orbits', tag: 'Gravitation', color: '#ffd166',
+  blurb: 'Planets, binary stars and the three-body figure-8, all pulling on each other.',
+  env: 'space', dt: 1 / 2000,
+  camera: { pos: [0, 38, 55], target: [0, 0, 0] },
+  chart: { title: 'Energy (simulation units)', series: ENERGY_SERIES },
+  params: [
+    { key: 'mode', type: 'select', label: 'System', value: 'solar', options: [['solar', 'Solar system'], ['binary', 'Binary stars'], ['fig8', 'Three-body figure-8']] },
+    { key: 'n', label: 'Number of planets', min: 1, max: 6, step: 1, value: 5, show: P => P.mode === 'solar' },
+    { key: 'M', label: 'Star mass', min: 200, max: 3000, step: 50, value: 1000, show: P => P.mode !== 'fig8' },
+    { key: 'vf', label: 'Planet speed × circular speed', min: 0.5, max: 1.5, step: 0.01, value: 1, show: P => P.mode !== 'fig8' },
+    { key: 'comet', type: 'check', label: 'Add a comet (eccentric orbit)', value: true, show: P => P.mode === 'solar' },
+    { key: 'trails', type: 'check', label: 'Show orbit trails', value: true, live: true },
+  ],
+  theory: `
+    <p>Every body pulls every other body (Newton's law of gravitation):</p>
+    <span class="eq">F = G·m₁·m₂ / r²</span>
+    <p>A circular orbit needs speed <b>v = √(GM/r)</b>. Change the speed factor to get ellipses (Kepler's 1st law). Above √2 ≈ 1.41, planets escape.</p>
+    <span class="eq">T² ∝ r³ &nbsp;(Kepler's 3rd law)</span>
+    <p>Total energy and angular momentum stay constant. Watch the white "Total" line stay flat while kinetic and potential energy trade places. The <b>figure-8</b> is a famous stable three-body solution found in 2000.</p>`,
+  create(root, P) {
+    const dyn = new THREE.Group(); root.add(dyn);
+    const G = 1, EPS2 = 0.0025;
+    let bodies = [], E0 = 0, trailT = 0, t = 0;
+
+    function addBody(m, pos, vel, radius, color, star = false) {
+      const mat = star ? new THREE.MeshBasicMaterial({ color }) : std(color, { roughness: 0.75 });
+      const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 40, 24), mat);
+      dyn.add(mesh);
+      if (star) {
+        mesh.add(glowSprite(color, radius * 7));
+        const light = new THREE.PointLight(0xfff1d6, 2.2, 0, 0); mesh.add(light);
+      }
+      const trail = new Trail(2500, color, 0.5); trail.line.visible = P.trails; dyn.add(trail.line);
+      bodies.push({ m, p: pos.clone(), v: vel.clone(), a: new THREE.Vector3(), mesh, trail });
+    }
+    function accel() {
+      for (const b of bodies) b.a.set(0, 0, 0);
+      const d = new THREE.Vector3();
+      for (let i = 0; i < bodies.length; i++) for (let j = i + 1; j < bodies.length; j++) {
+        const A = bodies[i], B = bodies[j];
+        d.subVectors(B.p, A.p);
+        const r2 = d.lengthSq() + EPS2, inv = G / (r2 * Math.sqrt(r2));
+        A.a.addScaledVector(d, inv * B.m); B.a.addScaledVector(d, -inv * A.m);
+      }
+    }
+    function energy() {
+      let ke = 0, pe = 0;
+      for (const b of bodies) ke += 0.5 * b.m * b.v.lengthSq();
+      for (let i = 0; i < bodies.length; i++) for (let j = i + 1; j < bodies.length; j++)
+        pe -= G * bodies[i].m * bodies[j].m / Math.sqrt(bodies[i].p.distanceToSquared(bodies[j].p) + EPS2);
+      return [ke, pe];
+    }
+    function angMom() {
+      const L = new THREE.Vector3(), c = new THREE.Vector3();
+      for (const b of bodies) L.add(c.crossVectors(b.p, b.v).multiplyScalar(b.m));
+      return L.length();
+    }
+    const planet = (r, m, rad, color, Mc, tilt) => {
+      const phi = Math.random() * Math.PI * 2, vc = Math.sqrt(G * Mc / r) * P.vf;
+      const pos = new THREE.Vector3(r * Math.cos(phi), 0, r * Math.sin(phi));
+      const vel = new THREE.Vector3(-Math.sin(phi), 0, Math.cos(phi)).multiplyScalar(vc);
+      const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), tilt);
+      addBody(m, pos.applyQuaternion(q), vel.applyQuaternion(q), rad, color);
+    };
+    const PL = [
+      [6, 0.05, 0.35, 0xb5b5b5], [9, 0.8, 0.55, 0xe9c46a], [13, 1, 0.6, 0x4cc9f0],
+      [18, 0.1, 0.45, 0xe76f51], [24, 10, 1.1, 0xf4a261], [31, 3, 0.9, 0x90e0ef],
+    ];
+    return {
+      reset() {
+        clearGroup(dyn); bodies = []; trailT = 0; t = 0;
+        if (P.mode === 'solar') {
+          addBody(P.M, new THREE.Vector3(), new THREE.Vector3(), 2, 0xffd166, true);
+          PL.slice(0, P.n).forEach(([r, m, rad, col]) => planet(r, m, rad, col, P.M, (Math.random() - 0.5) * 6 * DEG));
+          if (P.comet) {
+            const r = 40, phi = Math.random() * Math.PI * 2, vc = Math.sqrt(G * P.M / r) * 0.4;
+            const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), 18 * DEG);
+            addBody(0.001, new THREE.Vector3(r * Math.cos(phi), 0, r * Math.sin(phi)).applyQuaternion(q),
+              new THREE.Vector3(-Math.sin(phi), 0, Math.cos(phi)).multiplyScalar(vc).applyQuaternion(q), 0.25, 0xffffff);
+          }
+        } else if (P.mode === 'binary') {
+          const m = P.M / 2, d = 12, v = Math.sqrt(G * m / (2 * d)) * P.vf;
+          addBody(m, new THREE.Vector3(-d / 2, 0, 0), new THREE.Vector3(0, 0, -v), 1.5, 0xffd166, true);
+          addBody(m, new THREE.Vector3(d / 2, 0, 0), new THREE.Vector3(0, 0, v), 1.5, 0x8ecae6, true);
+          [[30, 0.5, 0.6, 0x80ed99], [42, 1, 0.8, 0xe76f51]].forEach(([r, mm, rad, col]) => planet(r, mm, rad, col, P.M, (Math.random() - 0.5) * 4 * DEG));
+        } else {
+          const L = 8, m = 100, vs = Math.sqrt(G * m / L);
+          const p1 = new THREE.Vector3(0.97000436, 0, -0.24308753).multiplyScalar(L);
+          const v3 = new THREE.Vector3(-0.93240737, 0, -0.86473146).multiplyScalar(vs);
+          const v1 = v3.clone().multiplyScalar(-0.5);
+          addBody(m, p1, v1, 0.8, 0xffd166, true);
+          addBody(m, p1.clone().negate(), v1, 0.8, 0x8ecae6, true);
+          addBody(m, new THREE.Vector3(), v3, 0.8, 0xff6b6b, true);
+          bodies.forEach(b => b.mesh.children.forEach(c => { if (c.isLight) c.intensity = 1; }));
+        }
+        // remove net drift so the system stays centred
+        let mt = 0; const pc = new THREE.Vector3(), vcm = new THREE.Vector3();
+        for (const b of bodies) { mt += b.m; pc.addScaledVector(b.p, b.m); vcm.addScaledVector(b.v, b.m); }
+        pc.divideScalar(mt); vcm.divideScalar(mt);
+        for (const b of bodies) { b.p.sub(pc); b.v.sub(vcm); }
+        accel();
+        const [ke, pe] = energy(); E0 = ke + pe;
+        this.render();
+      },
+      step(dt) {
+        for (const b of bodies) { b.v.addScaledVector(b.a, dt / 2); b.p.addScaledVector(b.v, dt); }
+        accel();
+        for (const b of bodies) b.v.addScaledVector(b.a, dt / 2);
+        t += dt;
+        if ((trailT += dt) > 1 / 60) { trailT = 0; for (const b of bodies) b.trail.push(b.p.x, b.p.y, b.p.z); }
+      },
+      onParam(key) { if (key === 'trails') bodies.forEach(b => b.trail.line.visible = P.trails); },
+      render() { for (const b of bodies) b.mesh.position.copy(b.p); },
+      chartValues() { const [ke, pe] = energy(); return [ke, pe, ke + pe]; },
+      readouts() {
+        const [ke, pe] = energy(), E = ke + pe;
+        const out = [
+          ['Bodies', String(bodies.length)],
+          ['Total energy', f(E, 1)],
+          ['Energy drift', f(100 * (E - E0) / Math.abs(E0), 4) + ' %'],
+          ['Angular momentum', f(angMom(), 1)],
+        ];
+        if (P.mode === 'solar') {
+          out.push(['Inner planet period (Kepler)', f(2 * Math.PI * Math.sqrt(216 / (G * P.M))) + ' s']);
+          out.push(['Outer planet period (Kepler)', f(2 * Math.PI * Math.sqrt(PL[P.n - 1][0] ** 3 / (G * P.M)), 1) + ' s']);
+        }
+        out.push(['Escape speed factor', '√2 ≈ 1.41']);
+        return out;
+      },
+    };
+  },
+};
+
+/* ================================================================
+   Simulation 5 — Ideal gas / kinetic theory
+   ================================================================ */
+const gas = {
+  id: 'gas', name: 'Gas Molecules', tag: 'Thermodynamics', color: '#ff6b6b',
+  blurb: 'Hundreds of colliding particles. Watch the Maxwell–Boltzmann speed distribution form.',
+  env: 'lab', dt: 1 / 400,
+  camera: { pos: [10, 9, 13], target: [0, 4, 0] },
+  chart: { title: 'Speed distribution', custom: true },
+  params: [
+    { key: 'n', label: 'Number of particles', min: 10, max: 400, step: 5, value: 180 },
+    { key: 'r', label: 'Particle radius', min: 0.06, max: 0.3, step: 0.01, value: 0.14 },
+    { key: 'v0', label: 'Starting speed (temperature)', min: 0.5, max: 6, step: 0.1, value: 3 },
+    { key: 'e', label: 'Restitution (1 = perfectly elastic)', min: 0.5, max: 1, step: 0.01, value: 1, live: true },
+    { key: 'g', label: 'Gravity', min: 0, max: 5, step: 0.05, value: 0, live: true },
+  ],
+  theory: `
+    <p>Every particle starts with the <b>same speed</b>. Collisions shuffle energy around until speeds follow the Maxwell–Boltzmann distribution (amber curve):</p>
+    <span class="eq">f(v) ∝ v²·exp(−m·v² / 2kT)</span>
+    <p>Pressure comes from particles bouncing off the walls. Compare the measured value with the ideal gas law:</p>
+    <span class="eq">P·V = N·k·T, &nbsp; kT = ⅔·⟨KE⟩</span>
+    <p>Big, crowded particles push the pressure above the ideal value, as in a real gas. Lower the restitution and the gas cools down. Turn on gravity to get a denser "atmosphere" at the bottom. Colour shows speed (blue = slow, red = fast).</p>`,
+  create(root, P) {
+    const H = 4;
+    const box = new THREE.Group(); box.position.y = H + 0.02; root.add(box);
+    box.add(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(2 * H, 2 * H, 2 * H)),
+      new THREE.LineBasicMaterial({ color: 0x6c8cff, transparent: true, opacity: 0.8 })));
+    box.add(new THREE.Mesh(new THREE.BoxGeometry(2 * H, 2 * H, 2 * H),
+      new THREE.MeshStandardMaterial({ color: 0x6c8cff, transparent: true, opacity: 0.07, depthWrite: false, side: THREE.BackSide })));
+    const dyn = new THREE.Group(); box.add(dyn);
+    let N, r, pos, vel, order, mesh, imp = 0, impT = 0, Pm = NaN;
+    const dummy = new THREE.Object3D(), col = new THREE.Color();
+
+    const stats = () => {
+      let v2 = 0, px = 0, py = 0, pz = 0;
+      for (let i = 0; i < N; i++) {
+        const o = 3 * i; v2 += vel[o] ** 2 + vel[o + 1] ** 2 + vel[o + 2] ** 2;
+        px += vel[o]; py += vel[o + 1]; pz += vel[o + 2];
+      }
+      const kT = v2 / (3 * N);
+      return { kT, vrms: Math.sqrt(v2 / N), ke: v2 / (2 * N), p: Math.hypot(px, py, pz) };
+    };
+    return {
+      reset() {
+        clearGroup(dyn); N = P.n; r = P.r; imp = 0; impT = 0; Pm = NaN;
+        pos = new Float64Array(3 * N); vel = new Float64Array(3 * N);
+        order = Int32Array.from({ length: N }, (_, i) => i);
+        const n = Math.ceil(Math.cbrt(N)), sp = 2 * H / n, cells = [];
+        for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) for (let k = 0; k < n; k++) cells.push([i, j, k]);
+        for (let i = cells.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [cells[i], cells[j]] = [cells[j], cells[i]]; }
+        const jit = Math.max(sp / 2 - r, 0) * 0.9;
+        for (let i = 0; i < N; i++) {
+          const c = cells[i];
+          for (let a = 0; a < 3; a++) pos[3 * i + a] = -H + sp * (c[a] + 0.5) + jit * (Math.random() * 2 - 1);
+          let dx, dy, dz, l;
+          do { dx = Math.random() * 2 - 1; dy = Math.random() * 2 - 1; dz = Math.random() * 2 - 1; l = Math.hypot(dx, dy, dz); } while (l > 1 || l < 1e-3);
+          vel[3 * i] = dx / l * P.v0; vel[3 * i + 1] = dy / l * P.v0; vel[3 * i + 2] = dz / l * P.v0;
+        }
+        mesh = new THREE.InstancedMesh(new THREE.SphereGeometry(r, 14, 10), new THREE.MeshStandardMaterial({ roughness: 0.35, metalness: 0.1 }), N);
+        mesh.castShadow = true; dyn.add(mesh);
+        this.render();
+      },
+      step(dt) {
+        const e = P.e, lo = -H + r, hi = H - r;
+        for (let i = 0; i < N; i++) {
+          const o = 3 * i;
+          vel[o + 1] -= P.g * dt;
+          for (let a = 0; a < 3; a++) {
+            const q = o + a; pos[q] += vel[q] * dt;
+            if (pos[q] < lo) { pos[q] = 2 * lo - pos[q]; if (vel[q] < 0) { imp += (1 + e) * -vel[q]; vel[q] = -e * vel[q]; } }
+            else if (pos[q] > hi) { pos[q] = 2 * hi - pos[q]; if (vel[q] > 0) { imp += (1 + e) * vel[q]; vel[q] = -e * vel[q]; } }
+          }
+        }
+        // sort-and-sweep along x (insertion sort is fast on nearly sorted data)
+        for (let i = 1; i < N; i++) {
+          const id = order[i], x = pos[3 * id]; let j = i - 1;
+          while (j >= 0 && pos[3 * order[j]] > x) { order[j + 1] = order[j]; j--; }
+          order[j + 1] = id;
+        }
+        const dmin = 2 * r, d2min = dmin * dmin;
+        for (let a = 0; a < N; a++) {
+          const oi = 3 * order[a];
+          for (let b = a + 1; b < N; b++) {
+            const oj = 3 * order[b], dx = pos[oj] - pos[oi];
+            if (dx > dmin) break;
+            const dy = pos[oj + 1] - pos[oi + 1], dz = pos[oj + 2] - pos[oi + 2], d2 = dx * dx + dy * dy + dz * dz;
+            if (d2 < d2min && d2 > 1e-12) {
+              const d = Math.sqrt(d2), nx = dx / d, ny = dy / d, nz = dz / d;
+              const vr = (vel[oi] - vel[oj]) * nx + (vel[oi + 1] - vel[oj + 1]) * ny + (vel[oi + 2] - vel[oj + 2]) * nz;
+              if (vr > 0) {
+                const J = (1 + e) * vr / 2;
+                vel[oi] -= J * nx; vel[oi + 1] -= J * ny; vel[oi + 2] -= J * nz;
+                vel[oj] += J * nx; vel[oj + 1] += J * ny; vel[oj + 2] += J * nz;
+              }
+              const ov = (dmin - d) / 2;
+              pos[oi] -= nx * ov; pos[oi + 1] -= ny * ov; pos[oi + 2] -= nz * ov;
+              pos[oj] += nx * ov; pos[oj + 1] += ny * ov; pos[oj + 2] += nz * ov;
+            }
+          }
+        }
+        impT += dt;
+        if (impT >= 2) { const Lc = 2 * (H - r); Pm = imp / (6 * Lc * Lc * impT); imp = 0; impT = 0; }
+      },
+      render() {
+        for (let i = 0; i < N; i++) {
+          const o = 3 * i;
+          dummy.position.set(pos[o], pos[o + 1], pos[o + 2]); dummy.updateMatrix();
+          mesh.setMatrixAt(i, dummy.matrix);
+          const s = Math.hypot(vel[o], vel[o + 1], vel[o + 2]), tt = clamp(s / (2 * P.v0), 0, 1);
+          col.setHSL(0.62 * (1 - tt), 0.85, 0.56); mesh.setColorAt(i, col);
+        }
+        mesh.instanceMatrix.needsUpdate = true;
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      },
+      drawChart(ctx, w, h) {
+        const { kT } = stats(), BINS = 26;
+        const vmax = Math.max(4 * Math.sqrt(kT), 0.05), bw = vmax / BINS, counts = new Array(BINS).fill(0);
+        for (let i = 0; i < N; i++) {
+          const o = 3 * i, s = Math.hypot(vel[o], vel[o + 1], vel[o + 2]);
+          counts[Math.min(BINS - 1, Math.floor(s / bw))]++;
+        }
+        const dens = counts.map(c => c / (N * bw));
+        const mb = v => 4 * Math.PI * Math.pow(1 / (2 * Math.PI * kT), 1.5) * v * v * Math.exp(-v * v / (2 * kT));
+        const peak = kT > 0 ? mb(Math.sqrt(2 * kT)) : 1;
+        const ymax = Math.max(Math.max(...dens), peak) * 1.1 || 1;
+        const L = 46, R = 8, T = 22, B = 18, pw = w - L - R, ph = h - T - B;
+        drawGrid(ctx, L, T, pw, ph, 0, ymax);
+        ctx.fillStyle = '#4cc9f0aa';
+        dens.forEach((d, i) => { const bh = ph * d / ymax; ctx.fillRect(L + pw * i / BINS + 1, T + ph - bh, pw / BINS - 2, bh); });
+        if (kT > 0) {
+          ctx.strokeStyle = C.pe; ctx.lineWidth = 2; ctx.beginPath();
+          for (let i = 0; i <= 120; i++) { const v = vmax * i / 120, x = L + pw * i / 120, y = T + ph * (1 - mb(v) / ymax); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+          ctx.stroke();
+        }
+        ctx.fillStyle = '#8b95ab'; ctx.font = '10px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+        ctx.fillText('0', L, h - 4); ctx.fillText('speed →  ' + vmax.toFixed(1), L + pw / 2, h - 4);
+        legend(ctx, [{ name: 'Simulated', color: '#4cc9f0' }, { name: 'Maxwell–Boltzmann', color: C.pe }], L, 13);
+      },
+      readouts() {
+        const s = stats(), Lc = 2 * (H - r), Pi = N * s.kT / (Lc ** 3);
+        return [
+          ['Particles', String(N)],
+          ['Temperature kT', f(s.kT, 3)],
+          ['RMS speed', f(s.vrms)],
+          ['Pressure (measured)', isNaN(Pm) ? 'measuring…' : f(Pm, 4)],
+          ['Pressure (ideal gas law)', f(Pi, 4)],
+          ['Measured / ideal', isNaN(Pm) ? '—' : f(Pm / Pi, 3)],
+          ['Net momentum', f(s.p, 2)],
+        ];
+      },
+    };
+  },
+};
+
+/* ================================================================
+   Simulation 6 — Waves & interference
+   ================================================================ */
+const waves = {
+  id: 'waves', name: 'Waves & Interference', tag: 'Waves', color: '#48cae4',
+  blurb: 'Ripples from several sources add up into bright and dark fringes. Also: drumhead modes.',
+  env: 'lab', dt: 1 / 120,
+  camera: { pos: [0, 12, 15], target: [0, 1, 0] },
+  chart: { title: 'Height at the yellow probe', series: [{ name: 'Probe', color: '#ffd166' }, { name: 'Source 1', color: '#ff6b6b' }] },
+  params: [
+    { key: 'mode', type: 'select', label: 'Mode', value: 'ripple', options: [['ripple', 'Point sources'], ['membrane', 'Drum membrane']] },
+    { key: 'color', type: 'select', label: 'Colour by', value: 'height', options: [['height', 'Height'], ['intensity', 'Intensity']] },
+    { key: 'n', label: 'Number of sources', min: 1, max: 4, step: 1, value: 2, show: P => P.mode === 'ripple' },
+    { key: 'd', label: 'Source spacing', min: 0.5, max: 8, step: 0.1, value: 3, unit: 'm', show: P => P.mode === 'ripple' },
+    { key: 'lam', label: 'Wavelength λ', min: 0.4, max: 4, step: 0.05, value: 1.2, unit: 'm', show: P => P.mode === 'ripple' },
+    { key: 'phase', label: 'Phase step between sources', min: 0, max: 360, step: 5, value: 0, unit: '°', show: P => P.mode === 'ripple' },
+    { key: 'mm', label: 'Mode number m', min: 1, max: 6, step: 1, value: 2, show: P => P.mode === 'membrane' },
+    { key: 'nn', label: 'Mode number n', min: 1, max: 6, step: 1, value: 3, show: P => P.mode === 'membrane' },
+    { key: 'amp', label: 'Amplitude', min: 0.05, max: 0.6, step: 0.01, value: 0.3, unit: 'm' },
+    { key: 'freq', label: 'Frequency', min: 0.1, max: 2, step: 0.05, value: 0.6, unit: 'Hz', live: true },
+  ],
+  theory: `
+    <p>Waves add up (superposition). Where crest meets crest you get <b>constructive</b> interference. Where crest meets trough they cancel and you get a <b>nodal line</b>.</p>
+    <span class="eq">bright: Δr = n·λ &nbsp;&nbsp; dark: Δr = (n + ½)·λ</span>
+    <p>Switch <b>Colour by → Intensity</b> to see the fringe pattern directly. A phase step between sources steers the beam sideways. This is how phased-array antennas aim.</p>
+    <span class="eq">v = f·λ</span>
+    <p><b>Drum membrane</b> shows standing waves on a square drum. Mode (m, n) has m × n patches moving in opposite directions, with still nodal lines between them.</p>`,
+  create(root, P) {
+    const W = 16, SEG = 180, Y0 = 1.5;
+    const geo = new THREE.PlaneGeometry(W, W, SEG, SEG); geo.rotateX(-Math.PI / 2);
+    const posA = geo.attributes.position, nv = posA.count;
+    const bx = new Float32Array(nv), bz = new Float32Array(nv);
+    for (let i = 0; i < nv; i++) { bx[i] = posA.getX(i); bz[i] = posA.getZ(i); }
+    const colors = new Float32Array(nv * 3); geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    const sheet = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.05, side: THREE.DoubleSide }));
+    sheet.position.y = Y0; sheet.castShadow = true; root.add(sheet);
+    const frame = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(W, 0.01, W)), new THREE.LineBasicMaterial({ color: 0x6c8cff }));
+    frame.position.y = Y0; root.add(frame);
+    const probe = new THREE.Mesh(new THREE.SphereGeometry(0.14, 20, 14), std(0xffd166, { emissive: 0x664400 })); root.add(probe);
+    const PROBE = [0, 4];
+    const dyn = new THREE.Group(); root.add(dyn);
+    const Sr = new Float32Array(nv), Si = new Float32Array(nv);
+    let srcs = [], maxS = 1, ph = 0, probeS = [0, 0];
+
+    // Complex amplitude at (x,z); height(t) = Re(S·e^{-iωt})
+    const S = (x, z) => {
+      if (P.mode === 'membrane') {
+        const u = (x + W / 2) / W, w = (z + W / 2) / W;
+        return [P.amp * Math.sin(P.mm * Math.PI * u) * Math.sin(P.nn * Math.PI * w), 0];
+      }
+      const k = 2 * Math.PI / P.lam; let re = 0, im = 0;
+      for (const s of srcs) {
+        const r = Math.hypot(x - s.x, z - s.z), a = P.amp / Math.sqrt(1 + r), th = k * r + s.phase;
+        re += a * Math.cos(th); im += a * Math.sin(th);
+      }
+      return [re, im];
+    };
+    const ramp = (stops, t) => {
+      t = clamp(t, 0, 1) * (stops.length - 1); const i = Math.min(Math.floor(t), stops.length - 2), u = t - i;
+      const a = stops[i], b = stops[i + 1];
+      return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u];
+    };
+    const OCEAN = [[0.02, 0.08, 0.25], [0.05, 0.35, 0.7], [0.3, 0.75, 0.95], [0.92, 0.98, 1]];
+    const MAGMA = [[0.02, 0.02, 0.08], [0.35, 0.08, 0.5], [0.85, 0.3, 0.35], [1, 0.7, 0.3], [1, 0.97, 0.75]];
+
+    return {
+      reset() {
+        clearGroup(dyn); srcs = []; ph = 0;
+        if (P.mode === 'ripple') {
+          for (let i = 0; i < P.n; i++) {
+            const s = { x: (i - (P.n - 1) / 2) * P.d, z: -5, phase: i * P.phase * DEG };
+            s.mesh = new THREE.Mesh(new THREE.SphereGeometry(0.16, 20, 14), std(0xff6b6b, { emissive: 0x551111 }));
+            s.mesh.position.set(s.x, Y0, s.z); dyn.add(s.mesh); srcs.push(s);
+          }
+        }
+        maxS = 1e-6;
+        for (let i = 0; i < nv; i++) {
+          const [re, im] = S(bx[i], bz[i]); Sr[i] = re; Si[i] = im;
+          maxS = Math.max(maxS, Math.hypot(re, im));
+        }
+        probeS = S(PROBE[0], PROBE[1]);
+        if (P.color === 'intensity') {
+          for (let i = 0; i < nv; i++) {
+            const c = ramp(MAGMA, Math.hypot(Sr[i], Si[i]) / maxS);
+            colors[3 * i] = c[0]; colors[3 * i + 1] = c[1]; colors[3 * i + 2] = c[2];
+          }
+          geo.attributes.color.needsUpdate = true;
+        }
+        this.render();
+      },
+      step(dt) { ph += 2 * Math.PI * P.freq * dt; },
+      render() {
+        const c = Math.cos(ph), s = Math.sin(ph), hc = P.color === 'height';
+        for (let i = 0; i < nv; i++) {
+          const h = Sr[i] * c + Si[i] * s;
+          posA.setY(i, h);
+          if (hc) {
+            const col = ramp(OCEAN, 0.5 + h / (2 * maxS));
+            colors[3 * i] = col[0]; colors[3 * i + 1] = col[1]; colors[3 * i + 2] = col[2];
+          }
+        }
+        posA.needsUpdate = true; geo.computeVertexNormals();
+        if (hc) geo.attributes.color.needsUpdate = true;
+        for (const sr of srcs) sr.mesh.position.y = Y0 + P.amp * Math.cos(sr.phase - ph) + 0.1;
+        probe.position.set(PROBE[0], Y0 + probeS[0] * c + probeS[1] * s + 0.15, PROBE[1]);
+      },
+      chartValues() {
+        const c = Math.cos(ph), s = Math.sin(ph);
+        return [probeS[0] * c + probeS[1] * s, srcs.length ? P.amp * Math.cos(srcs[0].phase - ph) : 0];
+      },
+      readouts() {
+        const out = [['Frequency', f(P.freq) + ' Hz'], ['Period', f(1 / P.freq) + ' s']];
+        if (P.mode === 'ripple') {
+          out.push(['Wave speed v = fλ', f(P.freq * P.lam) + ' m/s']);
+          out.push(['Wave number k', f(2 * Math.PI / P.lam) + ' rad/m']);
+          if (P.n >= 2) {
+            const r1 = Math.hypot(PROBE[0] - srcs[0].x, PROBE[1] - srcs[0].z), r2 = Math.hypot(PROBE[0] - srcs[1].x, PROBE[1] - srcs[1].z);
+            out.push(['Probe path difference', f((r2 - r1) / P.lam) + ' λ']);
+            out.push(['Bright fringes (2 sources)', String(2 * Math.floor(P.d / P.lam) + 1)]);
+          }
+        } else {
+          out.push(['Mode', `(${P.mm}, ${P.nn})`]);
+          out.push(['Pitch vs. (1,1) mode', f(Math.sqrt((P.mm ** 2 + P.nn ** 2) / 2), 3) + ' ×']);
+          out.push(['Nodal lines', String(P.mm - 1 + P.nn - 1)]);
+        }
+        out.push(['Probe amplitude', f(Math.hypot(probeS[0], probeS[1]), 3) + ' m']);
+        return out;
+      },
+    };
+  },
+};
+
+/* ================================================================
+   Simulation 7 — Charged particle in E & B fields (Lorentz force)
+   ================================================================ */
+const lorentz = {
+  id: 'lorentz', name: 'Charges in Fields', tag: 'Electromagnetism', color: '#f72585',
+  blurb: 'A charged particle spirals in a magnetic field and drifts when you add an electric field.',
+  env: 'lab', dt: 1 / 1000,
+  camera: { pos: [11, 8, 14], target: [0, 3.5, 0] },
+  chart: { title: 'Kinetic energy & speed', series: [{ name: 'Kinetic energy', color: C.ke }, { name: 'Speed', color: C.b }] },
+  params: [
+    { key: 'B', label: 'Magnetic field B (upward)', min: 0, max: 3, step: 0.05, value: 1.5, unit: 'T' },
+    { key: 'Ex', label: 'Electric field across B', min: -2, max: 2, step: 0.05, value: 0, unit: 'V/m' },
+    { key: 'Ey', label: 'Electric field along B', min: -1, max: 1, step: 0.05, value: 0, unit: 'V/m' },
+    { key: 'sign', type: 'select', label: 'Charge', value: '+', options: [['+', 'Positive (+)'], ['-', 'Negative (−)']] },
+    { key: 'm', label: 'Mass', min: 0.2, max: 5, step: 0.05, value: 1, unit: 'kg' },
+    { key: 'vperp', label: 'Speed across B', min: 0, max: 5, step: 0.05, value: 2, unit: 'm/s' },
+    { key: 'vpar', label: 'Speed along B', min: -2, max: 2, step: 0.05, value: 0.25, unit: 'm/s' },
+    { key: 'follow', type: 'check', label: 'Camera follows particle', value: false, live: true },
+  ],
+  theory: `
+    <p>A moving charge in a magnetic field feels the Lorentz force, always at right angles to its motion:</p>
+    <span class="eq">F = q·(E + v × B)</span>
+    <p>So it circles at the <b>cyclotron frequency</b>, with a radius set by its momentum:</p>
+    <span class="eq">ω = |q|·B / m &nbsp;&nbsp; r = m·v⊥ / (|q|·B)</span>
+    <p>Speed along B is unaffected, which gives a helix. An electric field <b>across</b> B makes the circles drift sideways at <b>v = E/B</b> (E×B drift). Both charges drift the same way. An electric field <b>along</b> B speeds the particle up along the helix.</p>
+    <p>Kinetic energy stays constant with E = 0, because a magnetic force does no work.</p>`,
+  create(root, P, ctx) {
+    const START = new THREE.Vector3(0, 3.5, 0);
+    const dyn = new THREE.Group(); root.add(dyn);
+    const pmat = new THREE.MeshStandardMaterial({ color: 0xff6b6b, emissive: 0xff2244, emissiveIntensity: 0.7 });
+    const particle = new THREE.Mesh(new THREE.SphereGeometry(0.18, 24, 16), pmat); particle.castShadow = true; root.add(particle);
+    const trail = new Trail(5000, 0xff6b6b, 0.9); root.add(trail.line);
+    const p = new THREE.Vector3(), v = new THREE.Vector3();
+    const E = new THREE.Vector3(), tv = new THREE.Vector3(), vm = new THREE.Vector3(), vp = new THREE.Vector3(), tmp = new THREE.Vector3();
+    let n = 0, t = 0;
+    const q = () => (P.sign === '+' ? 1 : -1);
+    const arrow = (dir, origin, len, color) => {
+      const a = new THREE.ArrowHelper(dir, origin, len, color, Math.min(0.35, len * 0.4), 0.2);
+      a.line.material.transparent = true; a.line.material.opacity = 0.55; dyn.add(a);
+    };
+    const launch = () => { p.copy(START); v.set(0, P.vpar, P.vperp); trail.clear(); t = 0; };
+    return {
+      reset() {
+        clearGroup(dyn);
+        const pos = q() > 0;
+        pmat.color.set(pos ? 0xff6b6b : 0x4cc9f0); pmat.emissive.set(pos ? 0xff2244 : 0x1166ff);
+        trail.line.material.color.set(pos ? 0xff6b6b : 0x4cc9f0);
+        if (P.B > 0) {
+          for (const x of [-8, -4, 0, 4, 8]) for (const z of [-8, -4, 0, 4, 8]) arrow(UP, new THREE.Vector3(x, 0.05, z), 0.8 + P.B * 0.7, 0x4895ef);
+          const lb = makeLabel('B', 0.7, '#4895ef'); lb.position.set(8.6, 1 + P.B * 0.7, 8); dyn.add(lb);
+        }
+        if (P.Ex !== 0) {
+          const dir = new THREE.Vector3(Math.sign(P.Ex), 0, 0);
+          for (const z of [-8, -2, 4]) for (const y of [1.5, 6]) arrow(dir, new THREE.Vector3(-Math.sign(P.Ex) * 9, y, z), 1 + Math.abs(P.Ex), 0xf8961e);
+          const le = makeLabel('E', 0.7, '#f8961e'); le.position.set(-Math.sign(P.Ex) * 9, 6.6, 4); dyn.add(le);
+        }
+        if (P.Ey !== 0) {
+          const dir = new THREE.Vector3(0, Math.sign(P.Ey), 0);
+          for (const x of [-10, 10]) arrow(dir, new THREE.Vector3(x, P.Ey > 0 ? 1 : 7, 0), 1 + Math.abs(P.Ey) * 2, 0xf8961e);
+        }
+        launch(); this.render();
+      },
+      step(dt) {
+        // Boris pusher: stable and energy-conserving in pure magnetic fields
+        const qm = q() / P.m;
+        E.set(P.Ex, P.Ey, 0);
+        vm.copy(v).addScaledVector(E, qm * dt / 2);
+        tv.set(0, P.B * qm * dt / 2, 0);
+        const s = 2 / (1 + tv.lengthSq());
+        vp.copy(vm).add(tmp.crossVectors(vm, tv));
+        vm.add(tmp.crossVectors(vp, tv).multiplyScalar(s));
+        v.copy(vm).addScaledVector(E, qm * dt / 2);
+        p.addScaledVector(v, dt); t += dt;
+        if (++n % 6 === 0) trail.push(p.x, p.y, p.z);
+        if (p.distanceTo(START) > 80) launch();
+      },
+      onParam(key) {
+        if (key === 'follow' && !P.follow) { /* leave camera where it is */ }
+      },
+      render() {
+        particle.position.copy(p);
+        if (P.follow) {
+          tmp.subVectors(p, ctx.controls.target);
+          ctx.controls.target.add(tmp); ctx.camera.position.add(tmp);
+        }
+      },
+      chartValues() { const sp = v.length(); return [0.5 * P.m * sp * sp, sp]; },
+      readouts() {
+        const vperp = Math.hypot(v.x, v.z), sp = v.length();
+        return [
+          ['Cyclotron frequency ω', P.B > 0 ? f(P.B / P.m) + ' rad/s' : '—'],
+          ['Cyclotron period', P.B > 0 ? f(2 * Math.PI * P.m / P.B) + ' s' : '—'],
+          ['Larmor radius', P.B > 0 ? f(P.m * P.vperp / P.B) + ' m' : '∞'],
+          ['E×B drift speed', P.B > 0 ? f(Math.abs(P.Ex) / P.B) + ' m/s' : '—'],
+          ['Speed', f(sp) + ' m/s'],
+          ['Speed across B', f(vperp) + ' m/s'],
+          ['Kinetic energy', f(0.5 * P.m * sp * sp, 3) + ' J'],
+        ];
+      },
+    };
+  },
+};
+
+const CATS = ['Mechanics', 'Fluids & Heat', 'Waves & Light', 'Electricity & Magnetism', 'Modern Physics'];
+Object.assign(projectile, { cat: 'Mechanics', order: 15 });
+Object.assign(spring, { cat: 'Mechanics', order: 80 });
+Object.assign(pendulum, { cat: 'Mechanics', order: 85 });
+Object.assign(orbits, { cat: 'Mechanics', order: 90 });
+Object.assign(gas, { cat: 'Fluids & Heat', order: 50 });
+Object.assign(waves, { cat: 'Waves & Light', order: 40 });
+Object.assign(lorentz, { cat: 'Electricity & Magnetism', order: 60 });
+
+// Shared toolkit handed to every simulation pack in sims/*.js
+const lib = { THREE, UP, DEG, clamp, f, C, ENERGY_SERIES, std, metal, disposeObj, clearGroup, cylBetween, rod,
+  makeLabel, glowSprite, Trail, Arrow, rk4, drawGrid, legend, fmtAxis };
+const packSims = (window.PHYSLAB_SIMS || []).flatMap(fn => {
+  try { return fn(lib); } catch (e) { console.error('A simulation pack failed to load:', e); return []; }
+});
+const SIMS = [projectile, pendulum, spring, orbits, gas, waves, lorentz, ...packSims]
+  .sort((a, b) => (CATS.indexOf(a.cat) - CATS.indexOf(b.cat)) || ((a.order ?? 99) - (b.order ?? 99)));
+const seriesOf = (def, P) => (typeof def.chart?.series === 'function' ? def.chart.series(P) : def.chart?.series);
+const cameraOf = (def, P) => (typeof def.camera === 'function' ? def.camera(P) : def.camera);
+
+/* ================================================================
+   Scene, renderer, environment
+   ================================================================ */
+const view = $('view');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+view.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(50, 1, 0.05, 3000);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.dampingFactor = 0.08;
+
+const hemi = new THREE.HemisphereLight(0xbfd8ff, 0x1a1d24, 1.0); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xffffff, 2.0);
+sun.position.set(12, 22, 10); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 80 });
+sun.shadow.bias = -0.0005;
+scene.add(sun);
+
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({ color: 0x161c2b, roughness: 0.95 }));
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+const grid = new THREE.GridHelper(200, 100, 0x34405c, 0x222a3d);
+grid.position.y = 0.003; grid.material.transparent = true; grid.material.opacity = 0.6; scene.add(grid);
+
+const stars = (() => {
+  const n = 4000, a = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const u = Math.random() * 2 - 1, th = Math.random() * Math.PI * 2, r = 900, s = Math.sqrt(1 - u * u);
+    a[3 * i] = r * s * Math.cos(th); a[3 * i + 1] = r * u; a[3 * i + 2] = r * s * Math.sin(th);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(a, 3));
+  return new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 1.6, sizeAttenuation: false, transparent: true, opacity: 0.8 }));
+})();
+scene.add(stars);
+
+function setEnv(env) {
+  const lab = env === 'lab';
+  ground.visible = grid.visible = lab; stars.visible = !lab;
+  scene.background = new THREE.Color(lab ? 0x0d1220 : 0x02040a);
+  scene.fog = lab ? new THREE.Fog(0x0d1220, 70, 220) : null;
+  hemi.intensity = lab ? 1.0 : 0.12; sun.intensity = lab ? 2.0 : 0;
+}
+
+function resize() {
+  const w = view.clientWidth, h = view.clientHeight;
+  if (!w || !h) return;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(view);
+
+/* ================================================================
+   App state & UI
+   ================================================================ */
+const chart = new Chart($('chart'));
+const ctx = { camera, controls };
+let cur = null, running = true, timeScale = 1, simT = 0, acc = 0;
+
+const ICON_PLAY = '<svg viewBox="0 0 16 16"><path d="M4 2.5v11l9-5.5z"/></svg>';
+const ICON_PAUSE = '<svg viewBox="0 0 16 16"><path d="M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z"/></svg>';
+function setRunning(r) { running = r; $('btnPlay').innerHTML = r ? ICON_PAUSE + 'Pause' : ICON_PLAY + 'Play'; }
+
+function renderNav(filter = '') {
+  const q = filter.trim().toLowerCase();
+  let html = '';
+  for (const cat of CATS) {
+    const list = SIMS.filter(s => s.cat === cat && (!q || `${s.name} ${s.tag} ${s.blurb} ${s.keywords || ''}`.toLowerCase().includes(q)));
+    if (!list.length) continue;
+    html += `<div class="cat">${cat}<span>${list.length}</span></div>` + list.map(s =>
+      `<button class="sim-btn${cur?.def === s ? ' active' : ''}" data-id="${s.id}"><span class="dot" style="background:${s.color};box-shadow:0 0 10px ${s.color}88"></span>
+       <span><span class="t">${s.name}</span><small>${s.tag}</small></span></button>`).join('');
+  }
+  $('simList').innerHTML = html || '<div class="empty">No topics match.</div>';
+}
+renderNav();
+$('search').addEventListener('input', e => renderNav(e.target.value));
+$('simList').addEventListener('click', e => {
+  const b = e.target.closest('.sim-btn'); if (!b) return;
+  const def = SIMS.find(s => s.id === b.dataset.id); if (def && def !== cur?.def) loadSim(def);
+});
+
+function loadSim(def) {
+  if (cur) { scene.remove(cur.root); disposeObj(cur.root); }
+  const root = new THREE.Group(); scene.add(root);
+  const P = {}; def.params.forEach(p => P[p.key] = p.value);
+  setEnv(def.env);
+  const inst = def.create(root, P, ctx);
+  cur = { def, inst, root, P };
+  document.querySelectorAll('.sim-btn').forEach(b => b.classList.toggle('active', b.dataset.id === def.id));
+  $('hudTag').textContent = def.tag; $('hudName').textContent = def.name;
+  $('pTag').textContent = def.tag; $('pTag').style.color = def.color;
+  $('pTitle').textContent = def.name; $('pBlurb').textContent = def.blurb;
+  $('theory').innerHTML = def.theory;
+  $('chartTitle').textContent = def.chart?.title || 'Graph';
+  buildParams(); resetView(); resetSim();
+  history.replaceState(null, '', '#' + def.id);
+}
+function resetSim() {
+  if (!cur) return;
+  cur.inst.reset(); simT = 0; acc = 0;
+  chart.config(cur.def.chart?.custom ? [] : seriesOf(cur.def, cur.P));
+  updateReadouts();
+}
+function resetView() {
+  const c = cameraOf(cur.def, cur.P);
+  camera.position.set(...c.pos); controls.target.set(...c.target); controls.update();
+}
+
+function decimals(step) { const s = String(step); return s.includes('.') ? s.split('.')[1].length : 0; }
+function buildParams() {
+  const { def, P } = cur, el = $('params');
+  el.innerHTML = '';
+  for (const p of def.params) {
+    if (p.show && !p.show(P)) continue;
+    const label = p.labelFn ? p.labelFn(P) : p.label;
+    const wrap = document.createElement('div'); wrap.className = 'param';
+    if (p.type === 'select') {
+      wrap.innerHTML = `<div class="row"><span>${label}</span></div><div class="seg"></div>`;
+      const seg = wrap.querySelector('.seg');
+      for (const [val, txt] of p.options) {
+        const b = document.createElement('button'); b.textContent = txt; b.className = P[p.key] === val ? 'on' : '';
+        b.onclick = () => {
+          if (P[p.key] === val) return;
+          P[p.key] = val; buildParams(); applyChange(p);
+          if (typeof def.camera === 'function') resetView();
+        };
+        seg.appendChild(b);
+      }
+    } else if (p.type === 'check') {
+      wrap.innerHTML = `<label class="check"><input type="checkbox" ${P[p.key] ? 'checked' : ''}> ${label}</label>`;
+      wrap.querySelector('input').onchange = e => { P[p.key] = e.target.checked; buildParams(); applyChange(p); };
+    } else {
+      const d = decimals(p.step), unit = p.unit ? ' ' + p.unit : '';
+      wrap.innerHTML = `<div class="row"><span>${label}</span><span class="val">${(+P[p.key]).toFixed(d)}${unit}</span></div>
+        <input type="range" min="${p.min}" max="${p.max}" step="${p.step}" value="${P[p.key]}">`;
+      const out = wrap.querySelector('.val');
+      wrap.querySelector('input').oninput = e => {
+        P[p.key] = parseFloat(e.target.value); out.textContent = P[p.key].toFixed(d) + unit; applyChange(p);
+      };
+    }
+    el.appendChild(wrap);
+  }
+}
+function applyChange(p) {
+  if (p.live) cur.inst.onParam?.(p.key);
+  else resetSim();
+}
+function updateReadouts() {
+  if (!cur) return;
+  $('readouts').innerHTML = cur.inst.readouts().map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
+  $('clock').textContent = `t = ${simT.toFixed(2)} s`;
+}
+
+$('btnPlay').onclick = () => setRunning(!running);
+$('btnReset').onclick = resetSim;
+$('btnView').onclick = resetView;
+$('btnStep').onclick = () => {
+  if (!cur) return; setRunning(false);
+  const dt = cur.def.dt, n = Math.max(1, Math.round((1 / 60) / dt));
+  for (let i = 0; i < n; i++) { cur.inst.step(dt); simT += dt; }
+  cur.inst.chartValues && chart.push(cur.inst.chartValues());
+  updateReadouts();
+};
+$('speed').oninput = e => { timeScale = parseFloat(e.target.value); $('speedOut').textContent = timeScale.toFixed(1) + '×'; };
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' && e.target.type !== 'range') return;
+  if (e.code === 'Space') { e.preventDefault(); setRunning(!running); }
+  else if (e.key === 'r' || e.key === 'R') resetSim();
+});
+
+/* ================================================================
+   Main loop (fixed physics step, decoupled from frame rate)
+   ================================================================ */
+let lastT = performance.now(), lastUI = 0, lastChart = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const real = Math.min((now - lastT) / 1000, 0.05); lastT = now;
+  if (cur) {
+    const dt = cur.def.dt;
+    if (running) {
+      acc += real * timeScale;
+      let n = 0;
+      while (acc >= dt && n < 5000) { cur.inst.step(dt); simT += dt; acc -= dt; n++; }
+      if (n >= 5000) acc = 0;
+    }
+    cur.inst.render();
+    if (now - lastChart > 33) {
+      if (running && cur.inst.chartValues) chart.push(cur.inst.chartValues());
+      chart.draw(cur.inst.drawChart ? (c, w, h) => cur.inst.drawChart(c, w, h) : null);
+      lastChart = now;
+    }
+    if (now - lastUI > 120) { updateReadouts(); lastUI = now; }
+  }
+  controls.update();
+  renderer.render(scene, camera);
+}
+
+resize();
+setRunning(true);
+const start = SIMS.find(s => '#' + s.id === location.hash) || SIMS[0];
+loadSim(start);
+$('loading').style.display = 'none';
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

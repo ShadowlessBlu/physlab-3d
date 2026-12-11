@@ -1,0 +1,6 @@
+# This folder also holds unrelated files. Only the site itself is tracked.
+/*
+!/index.html
+!/README.md
+!/.gitignore
+!/sims/
